@@ -93,12 +93,25 @@ func (cfg *apiConfig) handlerUploadVideo(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
+	processedVideoPath, err := processVideoForFastStart(tmp.Name())
+	if err != nil {
+		respondWithError(w, http.StatusInternalServerError, "error processing the video file", err)
+		return
+	}
+	defer os.Remove(processedVideoPath)
+
+	processeVideo, err := os.Open(processedVideoPath)
+	if err != nil {
+		respondWithError(w, http.StatusInternalServerError, "error processing the video file", err)
+	}
+	defer processeVideo.Close()
+
 	assetPath := format + "/" + getAssetPath(mediaType)
 
 	putObjectParams := s3.PutObjectInput{
 		Bucket:      &cfg.s3Bucket,
 		Key:         &assetPath,
-		Body:        tmp,
+		Body:        processeVideo,
 		ContentType: &mediaType,
 	}
 
