@@ -81,13 +81,19 @@ func (cfg *apiConfig) handlerUploadVideo(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
+	format, err := getVideoAspectRatio(tmp.Name())
+	if err != nil {
+		respondWithError(w, http.StatusInternalServerError, "cannot get the video ratio", err)
+		return
+	}
+
 	_, err = tmp.Seek(0, io.SeekStart)
 	if err != nil {
 		respondWithError(w, http.StatusInternalServerError, "Error saving file", err)
 		return
 	}
 
-	assetPath := getAssetPath(mediaType)
+	assetPath := format + "/" + getAssetPath(mediaType)
 
 	putObjectParams := s3.PutObjectInput{
 		Bucket:      &cfg.s3Bucket,
