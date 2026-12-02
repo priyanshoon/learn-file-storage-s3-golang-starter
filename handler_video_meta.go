@@ -89,13 +89,36 @@ func (cfg *apiConfig) handlerVideoGet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// get shit authenticated
+	token, err := auth.GetBearerToken(r.Header)
+	if err != nil {
+		respondWithError(w, http.StatusUnauthorized, "Couldn't find JWT", err)
+		return
+	}
+
+	userID, err := auth.ValidateJWT(token, cfg.jwtSecret)
+	if err != nil {
+		respondWithError(w, http.StatusUnauthorized, "Couldn't validate JWT", err)
+		return
+	}
+
 	video, err := cfg.db.GetVideo(videoID)
 	if err != nil {
 		respondWithError(w, http.StatusNotFound, "Couldn't get video", err)
 		return
 	}
+	if video.UserID != userID {
+		respondWithError(w, http.StatusUnauthorized, "Not authorized to update this video", err)
+		return
+	}
 
-	respondWithJSON(w, http.StatusOK, video)
+	vid, err := cfg.dbVideoToSignedVideo(video)
+	if err != nil {
+		respondWithError(w, http.StatusInternalServerError, "Couldn't retrive the video", err)
+		return
+	}
+
+	respondWithJSON(w, http.StatusOK, vid)
 }
 
 func (cfg *apiConfig) handlerVideosRetrieve(w http.ResponseWriter, r *http.Request) {
@@ -116,5 +139,15 @@ func (cfg *apiConfig) handlerVideosRetrieve(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	respondWithJSON(w, http.StatusOK, videos)
+	vids := make([]database.Video, 0, len(videos))
+	for _, videoV := range videos {
+		vid, err := cfg.dbVideoToSignedVideo(videoV)
+		if err != nil {
+			respondWithError(w, http.StatusInternalServerError, "Couldn't retrive the videos", err)
+			return
+		}
+		vids = append(vids, vid)
+	}
+
+	respondWithJSON(w, http.StatusOK, vids)
 }
